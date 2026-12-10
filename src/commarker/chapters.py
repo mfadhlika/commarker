@@ -5,6 +5,7 @@ import subprocess
 import os
 import sys
 import logging
+from importlib.resources import as_file, files
 
 logger = logging.getLogger('chapters')
 logger.setLevel(logging.DEBUG)
@@ -18,25 +19,7 @@ class Chapter:
 
 
 def generate(filename: str, channel: str, remove_backup_file=False, generate_chapters_only=True):
-    try:
-        path = pathlib.Path(filename)
-
-        lock_file = path.with_suffix(".lock")
-
-        logger.info(f"Create lockfile {lock_file}")
-        lock_file.touch(exist_ok=False)
-
-        do_generate(path, channel, remove_backup_file=remove_backup_file,
-                    generate_chapters_only=generate_chapters_only)
-    except cv2.error as ex:
-        print(f"error generate chapter: {ex}")
-    except Exception as ex:
-        print(f"error generate chapter: {ex.with_traceback()}")
-    finally:
-        os.remove(lock_file)
-
-
-def do_generate(path: pathlib.Path, channel: str, remove_backup_file=False, generate_chapters_only=True):
+    path = pathlib.Path(filename)
     parent = path.parent
     stem = path.stem
 
@@ -63,7 +46,7 @@ def do_generate(path: pathlib.Path, channel: str, remove_backup_file=False, gene
     height = round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = round(cap.get(cv2.CAP_PROP_FPS))
 
-    mask_file = pathlib.Path(f"masks/{channel}.jpg")
+    mask_file = files("commarker").joinpath("masks", f"{channel}.jpg")
     if mask_file.exists() == False:
         raise Exception(f"{channel} not supported")
 
@@ -86,7 +69,9 @@ def do_generate(path: pathlib.Path, channel: str, remove_backup_file=False, gene
     # Use the 0-th and 1-st channels
     channels = [0, 1]
 
-    ref_logo = cv2.imread(f"ref/{channel}.jpg", cv2.IMREAD_COLOR_BGR)
+    ref_file = files("commarker").joinpath("references", f"{channel}.jpg")
+    ref_logo = cv2.imread(ref_file, cv2.IMREAD_COLOR_BGR)
+
     hsv_ref = cv2.cvtColor(ref_logo, cv2.COLOR_BGR2HSV)
     hist_ref = cv2.calcHist([hsv_ref], channels, None,
                             hist_size, ranges)

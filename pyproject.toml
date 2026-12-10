@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commarker"
+version = "0.0.1"
+dependencies = [
+    "argparse",
+    "numpy==2.5.5",
+    "opencv-python-headless==5.1.0.95"
+]
+
+[project.scripts]
+commarker = "commarker.cli:main"
+
+[tool.setuptools.package-data]
+commarker = [
+    "references/*", 
+    "masks/*"
+]
