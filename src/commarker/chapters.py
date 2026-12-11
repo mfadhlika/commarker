@@ -18,7 +18,7 @@ class Chapter:
         self.title = title
 
 
-def generate(filename: str, channel: str, remove_backup_file=False, generate_chapters_only=True):
+def generate(filename: str, channel: str, remove_backup_file=False, generate_chapters_only=True, debug=False):
     path = pathlib.Path(filename)
     parent = path.parent
     stem = path.stem
@@ -34,6 +34,9 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
 
     logger.info(
         f"Start generating chapters for {path}, remove backup file = {remove_backup_file}, generate chapter only = {generate_chapters_only}")
+
+    if debug:
+        os.makedirs("out/", exist_ok=True)
 
     chapters_file = pathlib.Path(parent).joinpath(
         stem).with_suffix(".ffmeta")
@@ -70,7 +73,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
     channels = [0, 1]
 
     ref_file = files("commarker").joinpath("references", f"{channel}.jpg")
-    ref_logo = cv2.imread(str(ref_file), cv2.IMREAD_COLOR_BGR)
+    ref_logo = cv2.imread(str(ref_file), cv2.IMREAD_COLOR)
 
     hsv_ref = cv2.cvtColor(ref_logo, cv2.COLOR_BGR2HSV)
     hist_ref = cv2.calcHist([hsv_ref], channels, None,
@@ -114,7 +117,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
         hist_frame = cv2.calcHist([hsv_frame], channels, None,
                                   hist_size, ranges)
 
-        cv2.normalize(hsv_frame, hsv_frame, alpha=1,
+        cv2.normalize(hist_frame, hist_frame, alpha=1,
                       beta=0, norm_type=cv2.NORM_L1)
 
         comparison = cv2.compareHist(
@@ -141,12 +144,13 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
             logger.debug(
                 f"timestamp={ts};frame={frame_pos};comparison={comparison};chapters={len(chapters)};prevchapter={prev_chapter.title if prev_chapter is not None else "none"};note={kind} start")
             chapters.append(
-                Chapter(start=ts_in_ms, title=kind.capitalize()))
+                Chapter(start=round(ts_in_ms), title=kind.capitalize()))
 
-            cv2.imwrite(
-                f"out/{frame_pos}-{kind}-start.jpg", frame)
-            cv2.imwrite(
-                f"out/{frame_pos}-masked-{kind}-start.jpg", masked)
+            if debug:
+                cv2.imwrite(
+                    f"out/{frame_pos}-{kind}-start.jpg", frame)
+                cv2.imwrite(
+                    f"out/{frame_pos}-masked-{kind}-start.jpg", masked)
 
             logger.info(
                 f"timestamp={ts};frame={frame_pos};comparison={comparison};score={score};chapters={len(chapters)};note=add {kind} chapter")
@@ -173,6 +177,6 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
         subprocess.run(["ffmpeg", "-i", backup_path, "-i", chapters_file,
                         "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", path], check=True, stdout=sys.stdout)
 
-    if remove_backup_file:
-        logger.info(f"removing file to {backup_path}")
-        os.remove(backup_path)
+        if remove_backup_file:
+            logger.info(f"removing file to {backup_path}")
+            os.remove(backup_path)
