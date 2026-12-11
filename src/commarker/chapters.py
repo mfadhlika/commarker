@@ -38,7 +38,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
     chapters_file = pathlib.Path(parent).joinpath(
         stem).with_suffix(".ffmeta")
 
-    cap = cv2.VideoCapture(path)
+    cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         raise "Error: Could not open the video file"
 
@@ -50,7 +50,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
     if mask_file.exists() == False:
         raise Exception(f"{channel} not supported")
 
-    mask = cv2.imread(mask_file, cv2.IMREAD_GRAYSCALE)
+    mask = cv2.imread(str(mask_file), cv2.IMREAD_GRAYSCALE)
     mask = cv2.resize(mask, (width, height))
 
     _, mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
@@ -70,7 +70,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
     channels = [0, 1]
 
     ref_file = files("commarker").joinpath("references", f"{channel}.jpg")
-    ref_logo = cv2.imread(ref_file, cv2.IMREAD_COLOR_BGR)
+    ref_logo = cv2.imread(str(ref_file), cv2.IMREAD_COLOR_BGR)
 
     hsv_ref = cv2.cvtColor(ref_logo, cv2.COLOR_BGR2HSV)
     hist_ref = cv2.calcHist([hsv_ref], channels, None,
