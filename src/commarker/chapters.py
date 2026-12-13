@@ -18,7 +18,7 @@ class Chapter:
         self.title = title
 
 
-def generate(filename: str, channel: str, remove_backup_file=False, generate_chapters_only=True, debug=False):
+def generate(filename: str, channel: str, remove_backup_file=False, embed_chapters=False, debug=False):
     path = pathlib.Path(filename)
     parent = path.parent
     stem = path.stem
@@ -33,7 +33,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
     logger.addHandler(ch)
 
     logger.info(
-        f"Start generating chapters for {path}, remove backup file = {remove_backup_file}, generate chapter only = {generate_chapters_only}")
+        f"Start generating chapters for {path}, remove backup file = {remove_backup_file}, embed chapters = {embed_chapters}")
 
     if debug:
         os.makedirs("out/", exist_ok=True)
@@ -184,16 +184,15 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
 
             f.write(f"{ad_start:.2f} {next_chapter:.2f} 0\n")
 
-    if generate_chapters_only:
-        return
+    if embed_chapters:
+        logger.info(f"embedding chapters to video")
+        backup_path = path.with_suffix(".bak")
+        logger.info(f"backing up file {path} to {backup_path}")
+        os.rename(path, backup_path)
+        logger.info(f"adding chapters to {path}")
+        subprocess.run(["ffmpeg", "-i", backup_path, "-i", chapters_file,
+                        "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", path], check=True, stdout=sys.stdout)
 
-    backup_path = path.with_suffix(".bak")
-    logger.info(f"rename file {path} to {backup_path}")
-    os.rename(path, backup_path)
-    logger.info(f"adding chapters to {path}")
-    subprocess.run(["ffmpeg", "-i", backup_path, "-i", chapters_file,
-                    "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", path], check=True, stdout=sys.stdout)
-
-    if remove_backup_file:
-        logger.info(f"removing file to {backup_path}")
-        os.remove(backup_path)
+        if remove_backup_file:
+            logger.info(f"removing backup file on {backup_path}")
+            os.remove(backup_path)
