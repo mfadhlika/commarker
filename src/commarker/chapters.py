@@ -144,7 +144,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
             logger.debug(
                 f"timestamp={ts};frame={frame_pos};comparison={comparison};chapters={len(chapters)};prevchapter={prev_chapter.title if prev_chapter is not None else "none"};note={kind} start")
             chapters.append(
-                Chapter(start=round(ts_in_ms), title=kind.capitalize()))
+                Chapter(start=0 if prev_chapter is None else round(ts_in_ms), title=kind.capitalize()))
 
             if debug:
                 cv2.imwrite(
@@ -169,14 +169,16 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
 
             prev_chapter = chapter
 
-    if not generate_chapters_only:
-        backup_path = path.with_suffix(".bak")
-        logger.info(f"rename file {path} to {backup_path}")
-        os.rename(path, backup_path)
-        logger.info(f"adding chapters to {path}")
-        subprocess.run(["ffmpeg", "-i", backup_path, "-i", chapters_file,
-                        "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", path], check=True, stdout=sys.stdout)
+    if generate_chapters_only:
+        return
 
-        if remove_backup_file:
-            logger.info(f"removing file to {backup_path}")
-            os.remove(backup_path)
+    backup_path = path.with_suffix(".bak")
+    logger.info(f"rename file {path} to {backup_path}")
+    os.rename(path, backup_path)
+    logger.info(f"adding chapters to {path}")
+    subprocess.run(["ffmpeg", "-i", backup_path, "-i", chapters_file,
+                    "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", path], check=True, stdout=sys.stdout)
+
+    if remove_backup_file:
+        logger.info(f"removing file to {backup_path}")
+        os.remove(backup_path)
