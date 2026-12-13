@@ -40,6 +40,8 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
 
     chapters_file = pathlib.Path(parent).joinpath(
         stem).with_suffix(".ffmeta")
+    edl_file = pathlib.Path(parent).joinpath(
+        stem).with_suffix(".edl")
 
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
@@ -47,7 +49,9 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
 
     width = round(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    fps = round(cap.get(cv2.CAP_PROP_FPS))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+    video_length = frame_count/fps
 
     mask_file = files("commarker").joinpath("masks", f"{channel}.jpg")
     if mask_file.exists() == False:
@@ -168,6 +172,17 @@ def generate(filename: str, channel: str, remove_backup_file=False, generate_cha
                 f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={chapter.start}\ntitle={chapter.title}\n\n")
 
             prev_chapter = chapter
+
+    with open(edl_file, "w") as f:
+        for i, chapter in enumerate(chapters):
+            if chapter.title == "Show":
+                continue
+
+            ad_start = chapter.start/1000.0
+            next_chapter = (chapters[i +
+                                     1].start if len(chapters) > i else video_length) / 1000.0
+
+            f.write(f"{ad_start:.2f} {next_chapter:.2f} 0\n")
 
     if generate_chapters_only:
         return
