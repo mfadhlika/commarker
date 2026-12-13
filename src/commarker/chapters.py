@@ -1,16 +1,20 @@
-import cv2
+import logging
 import math
+import os
 import pathlib
 import subprocess
-import os
 import sys
-import logging
-from importlib.resources import as_file, files
+from importlib.resources import files
+
+import cv2
 
 logger = logging.getLogger('chapters')
 logger.setLevel(logging.DEBUG)
 logger.addHandler(logging.StreamHandler())
 
+class GenerateChaptersException(BaseException):
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args)
 
 class Chapter:
     def __init__(self, start: float, title: str):
@@ -45,7 +49,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, embed_chapte
 
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
-        raise "Error: Could not open the video file"
+        raise GenerateChaptersException("Error: Could not open the video file")
 
     width = round(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -54,10 +58,13 @@ def generate(filename: str, channel: str, remove_backup_file=False, embed_chapte
     video_length = frame_count/fps
 
     mask_file = files("commarker").joinpath("masks", f"{channel}.jpg")
-    if mask_file.exists() == False:
-        raise Exception(f"{channel} not supported")
+    if mask_file.is_file() == False:
+        raise GenerateChaptersException(f"{channel} not supported")
 
     mask = cv2.imread(str(mask_file), cv2.IMREAD_GRAYSCALE)
+    if mask is None:
+        raise GenerateChaptersException("failed to open mask file")
+
     mask = cv2.resize(mask, (width, height))
 
     _, mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
@@ -78,6 +85,8 @@ def generate(filename: str, channel: str, remove_backup_file=False, embed_chapte
 
     ref_file = files("commarker").joinpath("references", f"{channel}.jpg")
     ref_logo = cv2.imread(str(ref_file), cv2.IMREAD_COLOR)
+    if ref_logo is None:
+        raise GenerateChaptersException("failed to open ref logo file")
 
     hsv_ref = cv2.cvtColor(ref_logo, cv2.COLOR_BGR2HSV)
     hist_ref = cv2.calcHist([hsv_ref], channels, None,
@@ -109,6 +118,8 @@ def generate(filename: str, channel: str, remove_backup_file=False, embed_chapte
                 y1, y2, x1, x2 = 67, 97, 1535, 1770
             case "TRANS 7 HD":
                 y1, y2, x1, x2 = 111, 170, 1500, 1725
+            case _:
+                raise GenerateChaptersException(f"{channel} not supported")
 
         masked = masked[y1:y2, x1:x2]
 
@@ -185,7 +196,7 @@ def generate(filename: str, channel: str, remove_backup_file=False, embed_chapte
             f.write(f"{ad_start:.2f} {next_chapter:.2f} 0\n")
 
     if embed_chapters:
-        logger.info(f"embedding chapters to video")
+        logger.info("embedding chapters to video")
         backup_path = path.with_suffix(".bak")
         logger.info(f"backing up file {path} to {backup_path}")
         os.rename(path, backup_path)

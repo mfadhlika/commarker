@@ -1,5 +1,6 @@
-from .chapters import generate
 import argparse
+
+from .chapters import generate
 
 
 def main():
